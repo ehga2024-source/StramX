@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paraguay IPTV - Carpeta GitHub y VLC</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --folder: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .box {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.5rem; }
+    p { margin: 0 0 16px; color: var(--muted); line-height: 1.5; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0b1220;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 14px 0;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 0;
+      font-weight: 700;
+      font-size: 0.92rem;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn-folder { background: var(--folder); color: #082f49; }
+    .btn-vlc { background: var(--accent); color: #111827; }
+    .btn-copy { background: #334155; color: var(--text); }
+    .status {
+      min-height: 20px;
+      font-size: 0.85rem;
+      color: #34d399;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <main class="box">
+    <h1>Carpeta GitHub y VLC (Paraguay M3U)</h1>
+    <p>
+      Cambia <code>usuario</code>, <code>repo</code> y, si usas subcarpeta, <code>carpeta</code> (por ejemplo <code>listas</code> o déjalo vacío).
+    </p>
+
+    <div class="grid">
+      <div>
+        <label for="ghUser">Usuario de GitHub</label>
+        <input id="ghUser" value="TU_USUARIO" />
+      </div>
+      <div>
+        <label for="ghRepo">Repositorio</label>
+        <input id="ghRepo" value="TU_REPO" />
+      </div>
+      <div>
+        <label for="ghFolder">Carpeta (opcional)</label>
+        <input id="ghFolder" placeholder="ej. listas" />
+      </div>
+    </div>
+
+    <div class="actions">
+      <a id="folderLink" class="btn btn-folder" href="#" target="_blank" rel="noopener noreferrer">Abrir carpeta en GitHub</a>
+      <a id="vlcLink" class="btn btn-vlc" href="#">Abrir M3U en VLC</a>
+      <button id="copyM3uBtn" class="btn btn-copy" type="button">Copiar URL M3U</button>
+    </div>
+
+    <div>
+      <label for="m3uUrl">URL generada del archivo M3U</label>
+      <input id="m3uUrl" readonly />
+    </div>
+
+    <div id="status" class="status" role="status"></div>
+  </main>
+
+  <script>
+    const ghUser = document.getElementById("ghUser");
+    const ghRepo = document.getElementById("ghRepo");
+    const ghFolder = document.getElementById("ghFolder");
+    const folderLink = document.getElementById("folderLink");
+    const vlcLink = document.getElementById("vlcLink");
+    const m3uUrl = document.getElementById("m3uUrl");
+    const copyM3uBtn = document.getElementById("copyM3uBtn");
+    const status = document.getElementById("status");
+
+    function updateLinks() {
+      const user = ghUser.value.trim() || "TU_USUARIO";
+      const repo = ghRepo.value.trim() || "TU_REPO";
+      const folder = ghFolder.value.trim().replace(/^\/+|\/+$/g, "");
+
+      const repoFolderUrl = folder
+        ? `https://github.com/${user}/${repo}/tree/main/${folder}`
+        : `https://github.com/${user}/${repo}`;
+
+      const pagesUrl = folder
+        ? `https://${user}.github.io/${repo}/${folder}/paraguay.m3u`
+        : `https://${user}.github.io/${repo}/paraguay.m3u`;
+
+      folderLink.href = repoFolderUrl;
+      m3uUrl.value = pagesUrl;
+      vlcLink.href = `vlc://${pagesUrl}`;
+    }
+
+    [ghUser, ghRepo, ghFolder].forEach(el => el.addEventListener("input", updateLinks));
+
+    copyM3uBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(m3uUrl.value);
+        status.textContent = "URL del M3U copiada.";
+      } catch {
+        status.textContent = "Copia manualmente la URL del campo.";
+      }
+    });
+
+    updateLinks();
+  </script>
+</body>
+</html>
