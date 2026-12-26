@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StreamX - TV en Vivo y Películas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              bg: '#0a0d14',
+              card: '#131824',
+              accent: '#00d2ff',
+              accentHover: '#00b4db'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0a0d14;
+      color: #f1f5f9;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-40 bg-[#0a0d14]/90 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-6">
+        <a href="#" class="text-2xl font-extrabold tracking-tight text-white">
+          Stream<span class="text-brand-accent">X</span>
+        </a>
+        <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-slate-300">
+          <a href="#peliculas" class="hover:text-brand-accent transition">Películas</a>
+          <a href="#en-vivo" class="hover:text-brand-accent transition">TV en Vivo</a>
+          <button id="favFilterBtn" onclick="toggleFavOnly()" class="hover:text-brand-accent transition">Favoritos</button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2 flex-1 max-w-md justify-end">
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Buscar película, género, canal o país..."
+          class="w-full bg-white/5 border border-white/10 rounded-full px-4 py-1.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-brand-accent transition"
+        />
+        <button
+          id="mobileFavBtn"
+          onclick="toggleFavOnly()"
+          class="md:hidden px-3 py-1.5 rounded-full bg-white/10 text-xs font-semibold text-white whitespace-nowrap"
+        >★</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <!-- Hero Banner -->
+    <section class="relative h-[380px] sm:h-[440px] flex items-end overflow-hidden">
+      <img
+        src="https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1600&q=80"
+        alt="Destacado"
+        class="absolute inset-0 w-full h-full object-cover opacity-50"
+      />
+      <div class="absolute inset-0 bg-gradient-to-t from-[#0a0d14] via-[#0a0d14]/60 to-transparent"></div>
+      <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pb-8 w-full">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="px-2.5 py-0.5 text-xs font-bold rounded bg-brand-accent text-black">4K UHD</span>
+          <span class="px-2.5 py-0.5 text-xs font-semibold rounded bg-white/15 text-white">HLS + MP4</span>
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-extrabold text-white mb-2">Horizonte Final</h1>
+        <p class="text-slate-300 max-w-xl text-sm sm:text-base mb-5">
+          Catálogo de películas por categoría y canales locales en vivo por países de América y España en un solo archivo.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <button
+            onclick="openPlayer('Horizonte Final', 'Película destacada • 4K UHD', sampleVideo)"
+            class="px-6 py-2.5 rounded-full bg-brand-accent hover:bg-brand-accentHover text-black font-bold text-sm transition"
+          >
+            ▶ Reproducir ahora
+          </button>
+          <button
+            id="heroFavBtn"
+            onclick="toggleFavorite('horizonte-final', this)"
+            class="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition"
+          >
+            + Favoritos
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección Películas por Categorías -->
+    <section id="peliculas" class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-2xl font-bold text-white">Películas</h2>
+        <span id="moviesCount" class="text-xs text-slate-400"></span>
+      </div>
+
+      <div id="movieCategories" class="flex gap-2 overflow-x-auto no-scrollbar pb-4"></div>
+      <div id="moviesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+    </section>
+
+    <!-- Sección Canales en Vivo por País (América + España) -->
+    <section id="en-vivo" class="max-w-7xl mx-auto px-4 sm:px-6 py-8 border-t border-white/10">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+          Canales en Vivo (América y España)
+        </h2>
+        <span id="channelsCount" class="text-xs text-slate-400"></span>
+      </div>
+
+      <div id="countryTabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-4"></div>
+      <div id="liveContainer" class="space-y-8"></div>
+    </section>
+  </main>
+
+  <!-- Modal Reproductor -->
+  <div id="playerModal" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-brand-card border border-white/10 rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
+        <div>
+          <h3 id="playerTitle" class="font-bold text-white text-base">Título</h3>
+          <p id="playerSubtitle" class="text-xs text-slate-400">Descripción</p>
+        </div>
+        <button onclick="closePlayer()" class="text-slate-400 hover:text-white text-2xl leading-none px-2">&times;</button>
+      </div>
+      <div class="bg-black aspect-video">
+        <video id="videoPlayer" controls playsinline class="w-full h-full">
+          Tu navegador no soporta reproducción de video HTML5.
+        </video>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-slate-400">
+        <span>
+          Calidad:
+          <select id="qualitySelect" class="bg-white/10 text-white rounded px-2 py-0.5 ml-1">
+            <option>4K UHD</option>
+            <option selected>Full HD (1080p)</option>
+            <option>HD (720p)</option>
+          </select>
+        </span>
+        <span id="streamTypeLabel">Fuente: MP4 Demo</span>
+      </div>
+    </div>
+  </div>
+
+  <footer class="border-t border-white/10 py-6 text-center text-xs text-slate-500 mt-10">
+    StreamX Web • Archivo único HTML5 listo para GitHub + Cloudflare Pages
+  </footer>
+
+  <script>
+    const sampleVideo = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
+
+    const genres = ['Todas', 'Acción', 'Comedia', 'Drama', 'Ciencia Ficción', 'Terror', 'Animación'];
+    let activeGenre = 'Todas';
+    let activeCountry = 'ALL';
+    let onlyFavorites = false;
+    let hlsInstance = null;
+
+    // Sustituye streamUrl por tus enlaces .m3u8 o .mp4 autorizados cuando los tengas
+    const movies = [
+      { id: 'm1', title: 'Código Sombra', year: '2026', duration: '1h 58m', rating: '8.4', genre: 'Acción', streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1535016120720-40c646be5580?auto=format&fit=crop&w=500&q=80' },
+      { id: 'm2', title: 'Órbita Cero', year: '2025', duration: '2h 12m', rating: '8.9', genre: 'Ciencia Ficción', streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=500&q=80' },
+      { id: 'm3', title: 'El Último Tren', year: '2024', duration: '1h 45m', rating: '7.8', genre: 'Drama', streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1474487548417-781cb71495f3?auto=format&fit=crop&w=500&q=80' },
+      { id: 'm4', title: 'Risas en la Ciudad', year: '2025', duration: '1h 36m', rating: '7.5', genre: 'Comedia', streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=500&q=80' },
+      { id: 'm5', title: 'Eco del Bosque', year: '2026', duration: '1h 42m', rating: '7.9', genre: 'Terror', streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1509248961158-e54f6934749c?auto=format&fit=crop&w=500&q=80' },
+      { id: 'm6', title: 'Aventura Estelar', year: '2025', duration: '1h 32m', rating: '8.2', genre: 'Animación', streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=500&q=80' },
+      { id: 'm7', title: 'Fuerza Delta', year: '2024', duration: '2h 04m', rating: '7.7', genre: 'Acción', streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1509347528160-9a9e33742cdb?auto=format&fit=crop&w=500&q=80' },
+      { id: 'm8', title: 'Horizonte Marte', year: '2026', duration: '2h 19m', rating: '9.0', genre: 'Ciencia Ficción', streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=500&q=80' },
+      { id: 'm9', title: 'Noche de Comedia', year: '2025', duration: '1h 40m', rating: '7.4', genre: 'Comedia', streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=500&q=80' },
+      { id: 'm10', title: 'Silencio Profundo', year: '2025', duration: '1h 50m', rating: '8.1', genre: 'Drama', streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=500&q=80' }
+    ];
+
+    const liveByCountry = [
+      {
+        code: 'ES',
+        name: 'España',
+        flag: '🇪🇸',
+        channels: [
+          { id: 'es-1', name: 'La 1', program: 'Telediario', progress: 65, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=500&q=80' },
+          { id: 'es-2', name: 'Antena 3', program: 'Noticias y Actualidad', progress: 40, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=500&q=80' },
+          { id: 'es-3', name: 'Telecinco', program: 'En directo', progress: 75, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&w=500&q=80' },
+          { id: 'es-4', name: 'Cuatro', program: 'Actualidad HD', progress: 30, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=500&q=80' },
+          { id: 'es-5', name: 'La Sexta', program: 'Debate y Noticias', progress: 55, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?auto=format&fit=crop&w=500&q=80' }
+        ]
+      },
+      {
+        code: 'MX',
+        name: 'México',
+        flag: '🇲🇽',
+        channels: [
+          { id: 'mx-1', name: 'Canal Local MX 1', program: 'Noticiero Nacional', progress: 50, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=500&q=80' },
+          { id: 'mx-2', name: 'Deportes MX', program: 'Liga Local - Previa', progress: 80, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=500&q=80' },
+          { id: 'mx-3', name: 'Cine MX', program: 'Clásicos del Cine', progress: 35, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=500&q=80' }
+        ]
+      },
+      {
+        code: 'AR',
+        name: 'Argentina',
+        flag: '🇦🇷',
+        channels: [
+          { id: 'ar-1', name: 'TV Pública AR', program: 'Edición Central', progress: 60, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=500&q=80' },
+          { id: 'ar-2', name: 'Fútbol AR', program: 'Resumen Deportivo', progress: 45, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=500&q=80' }
+        ]
+      },
+      {
+        code: 'CO',
+        name: 'Colombia',
+        flag: '🇨🇴',
+        channels: [
+          { id: 'co-1', name: 'Canal Nacional CO', program: 'Noticias del Día', progress: 70, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&w=500&q=80' },
+          { id: 'co-2', name: 'Cultura CO', program: 'Documental Andino', progress: 25, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=500&q=80' }
+        ]
+      },
+      {
+        code: 'CL',
+        name: 'Chile',
+        flag: '🇨🇱',
+        channels: [
+          { id: 'cl-1', name: 'Señal Chile 1', program: 'Informativo Central', progress: 55, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?auto=format&fit=crop&w=500&q=80' },
+          { id: 'cl-2', name: 'Deportes Chile', program: 'Transmisión HD', progress: 38, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=500&q=80' }
+        ]
+      },
+      {
+        code: 'PE',
+        name: 'Perú',
+        flag: '🇵🇪',
+        channels: [
+          { id: 'pe-1', name: 'TV Perú', program: 'Noticias Regionales', progress: 42, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=500&q=80' },
+          { id: 'pe-2', name: 'Lima HD', program: 'Variedades', progress: 68, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=500&q=80' }
+        ]
+      },
+      {
+        code: 'US',
+        name: 'Estados Unidos',
+        flag: '🇺🇸',
+        channels: [
+          { id: 'us-1', name: 'USA News EN/ES', program: 'Live Coverage', progress: 78, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=500&q=80' },
+          { id: 'us-2', name: 'Latino US', program: 'Actualidad América', progress: 50, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=500&q=80' }
+        ]
+      },
+      {
+        code: 'OTROS',
+        name: 'Otros América',
+        flag: '🌎',
+        channels: [
+          { id: 'ot-1', name: 'Ecuador TV', program: 'Edición Nacional', progress: 48, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&w=500&q=80' },
+          { id: 'ot-2', name: 'Uruguay HD', program: 'Deportes y Cultura', progress: 62, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=500&q=80' },
+          { id: 'ot-3', name: 'Venezuela Live', program: 'Variedades 24H', progress: 35, streamUrl: sampleVideo, img: 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?auto=format&fit=crop&w=500&q=80' }
+        ]
+      }
+    ];
+
+    function getFavs() {
+      return JSON.parse(localStorage.getItem('streamx_favs') || '[]');
+    }
+
+    function syncHeroFav() {
+      const btn = document.getElementById('heroFavBtn');
+      if (!btn) return;
+      btn.textContent = getFavs().includes('horizonte-final') ? '✓ En Favoritos' : '+ Favoritos';
+    }
+
+    function toggleFavorite(id, btn) {
+      let favs = getFavs();
+      if (favs.includes(id)) {
+        favs = favs.filter(x => x !== id);
+        if (btn) btn.textContent = btn.id === 'heroFavBtn' ? '+ Favoritos' : '☆';
+      } else {
+        favs.push(id);
+        if (btn) btn.textContent = btn.id === 'heroFavBtn' ? '✓ En Favoritos' : '★';
+      }
+      localStorage.setItem('streamx_favs', JSON.stringify(favs));
+      renderContent(document.getElementById('searchInput').value);
+    }
+
+    function toggleFavOnly() {
+      onlyFavorites = !onlyFavorites;
+      const activeClass = 'text-brand-accent font-bold';
+      ['favFilterBtn', 'mobileFavBtn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('text-brand-accent', onlyFavorites);
+        el.classList.toggle('font-bold', onlyFavorites);
+      });
+      renderContent(document.getElementById('searchInput').value);
+    }
+
+    function renderGenreButtons() {
+      const container = document.getElementById('movieCategories');
+      container.innerHTML = genres.map(g => {
+        const active = g === activeGenre;
+        return `
+          <button
+            onclick="selectGenre('${g}')"
+            class="whitespace-nowrap px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition ${
+              active
+                ? 'bg-brand-accent text-black border-brand-accent'
+                : 'bg-white/5 text-slate-300 border-white/10 hover:border-brand-accent'
+            }"
+          >${g}</button>
+        `;
+      }).join('');
+    }
+
+    function renderCountryTabs() {
+      const container = document.getElementById('countryTabs');
+      const tabs = [{ code: 'ALL', name: 'Todos', flag: '🌍' }, ...liveByCountry];
+      container.innerHTML = tabs.map(t => {
+        const active = t.code === activeCountry;
+        return `
+          <button
+            onclick="selectCountry('${t.code}')"
+            class="whitespace-nowrap px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition ${
+              active
+                ? 'bg-brand-accent text-black border-brand-accent'
+                : 'bg-white/5 text-slate-300 border-white/10 hover:border-brand-accent'
+            }"
+          >${t.flag} ${t.name}</button>
+        `;
+      }).join('');
+    }
+
+    function selectGenre(g) {
+      activeGenre = g;
+      renderGenreButtons();
+      renderContent(document.getElementById('searchInput').value);
+    }
+
+    function selectCountry(c) {
+      activeCountry = c;
+      renderCountryTabs();
+      renderContent(document.getElementById('searchInput').value);
+    }
+
+    function renderContent(filter = '') {
+      const q = filter.toLowerCase();
+      const favs = getFavs();
+      syncHeroFav();
+
+      // Películas
+      const moviesEl = document.getElementById('moviesGrid');
+      const filteredMovies = movies.filter(m => {
+        const matchesGenre = activeGenre === 'Todas' || m.genre === activeGenre;
+        const matchesQuery = m.title.toLowerCase().includes(q) || m.genre.toLowerCase().includes(q);
+        const matchesFav = !onlyFavorites || favs.includes(m.id);
+        return matchesGenre && matchesQuery && matchesFav;
+      });
+
+      document.getElementById('moviesCount').textContent = `${filteredMovies.length} títulos`;
+
+      moviesEl.innerHTML = filteredMovies.length
+        ? filteredMovies.map(m => `
+            <div class="bg-brand-card rounded-xl overflow-hidden border border-white/10 hover:border-brand-accent transition group relative">
+              <button
+                onclick="event.stopPropagation(); toggleFavorite('${m.id}', this)"
+                class="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-black/70 text-brand-accent flex items-center justify-center text-sm hover:bg-black"
+                title="Favoritos"
+              >${favs.includes(m.id) ? '★' : '☆'}</button>
+              <div onclick="openPlayer('${m.title}', '${m.genre} • ${m.year} • ${m.duration}', '${m.streamUrl}')" class="cursor-pointer">
+                <div class="relative aspect-[2/3]">
+                  <img src="${m.img}" alt="${m.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                  <span class="absolute bottom-2 left-2 px-1.5 py-0.5 text-[10px] font-bold rounded bg-black/75 text-yellow-400">★ ${m.rating}</span>
+                </div>
+                <div class="p-2.5">
+                  <h3 class="font-semibold text-sm text-white truncate">${m.title}</h3>
+                  <p class="text-xs text-slate-400">${m.genre} • ${m.year} • ${m.duration}</p>
+                </div>
+              </div>
+            </div>
+          `).join('')
+        : `<p class="col-span-full text-slate-400 text-sm py-4">No se encontraron películas con ese filtro.</p>`;
+
+      // Canales en vivo por país
+      const liveEl = document.getElementById('liveContainer');
+      let totalChannels = 0;
+
+      const countryGroups = liveByCountry
+        .filter(group => activeCountry === 'ALL' || group.code === activeCountry)
+        .map(group => {
+          const matchedChannels = group.channels.filter(c => {
+            const matchesQuery =
+              c.name.toLowerCase().includes(q) ||
+              c.program.toLowerCase().includes(q) ||
+              group.name.toLowerCase().includes(q);
+            const matchesFav = !onlyFavorites || favs.includes(c.id);
+            return matchesQuery && matchesFav;
+          });
+          if (!matchedChannels.length) return '';
+          totalChannels += matchedChannels.length;
+          return `
+            <div>
+              <h3 class="text-lg font-bold text-white mb-3 flex items-center gap-2">
+                <span>${group.flag}</span> ${group.name}
+              </h3>
+              <div class="flex gap-4 overflow-x-auto no-scrollbar pb-2">
+                ${matchedChannels.map(c => `
+                  <div class="min-w-[240px] bg-brand-card rounded-xl overflow-hidden border border-white/10 hover:border-brand-accent transition group relative">
+                    <button
+                      onclick="event.stopPropagation(); toggleFavorite('${c.id}', this)"
+                      class="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-black/70 text-brand-accent flex items-center justify-center text-xs hover:bg-black"
+                      title="Favoritos"
+                    >${favs.includes(c.id) ? '★' : '☆'}</button>
+                    <div onclick="openPlayer('${c.name}', '${group.name} • ${c.program}', '${c.streamUrl}')" class="cursor-pointer">
+                      <div class="relative h-32">
+                        <img src="${c.img}" alt="${c.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                        <span class="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-bold bg-red-600 text-white rounded">EN VIVO</span>
+                      </div>
+                      <div class="p-3">
+                        <h4 class="font-bold text-sm text-white truncate">${c.name}</h4>
+                        <p class="text-xs text-slate-400 truncate mb-2">${c.program}</p>
+                        <div class="w-full bg-white/10 h-1 rounded-full overflow-hidden">
+                          <div class="bg-brand-accent h-full" style="width:${c.progress}%"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).filter(Boolean).join('');
+
+      document.getElementById('channelsCount').textContent = `${totalChannels} canales`;
+      liveEl.innerHTML = countryGroups || `<p class="text-slate-400 text-sm py-4">No se encontraron canales en vivo con ese filtro.</p>`;
+    }
+
+    function openPlayer(title, subtitle, url) {
+      document.getElementById('playerTitle').textContent = title;
+      document.getElementById('playerSubtitle').textContent = subtitle;
+      const video = document.getElementById('videoPlayer');
+      const label = document.getElementById('streamTypeLabel');
+
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+
+      if (url.includes('.m3u8')) {
+        if (window.Hls && window.Hls.isSupported()) {
+          hlsInstance = new window.Hls();
+          hlsInstance.loadSource(url);
+          hlsInstance.attachMedia(video);
+          label.textContent = 'Fuente: HLS (.m3u8)';
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.src = url;
+          label.textContent = 'Fuente: HLS Nativo (Safari/iOS)';
+        } else {
+          label.textContent = 'Fuente: HLS no soportado en este navegador';
+        }
+      } else {
+        video.src = url;
+        label.textContent = 'Fuente: MP4 / Directa';
+      }
+
+      const modal = document.getElementById('playerModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      video.play().catch(() => {});
+    }
+
+    function closePlayer() {
+      const video = document.getElementById('videoPlayer');
+      video.pause();
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+      video.removeAttribute('src');
+      video.load();
+      const modal = document.getElementById('playerModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('searchInput').addEventListener('input', (e) => renderContent(e.target.value));
+
+    renderGenreButtons();
+    renderCountryTabs();
+    renderContent();
+  </script>
+</body>
+</html>
