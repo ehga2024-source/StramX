@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StreamX - Listas VLC (iptv-org) y Catálogo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              bg: '#0a0d14',
+              card: '#131824',
+              accent: '#00d2ff',
+              accentHover: '#00b4db'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0a0d14;
+      color: #f1f5f9;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-40 bg-[#0a0d14]/90 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-6">
+        <a href="#" class="text-2xl font-extrabold tracking-tight text-white">
+          Stream<span class="text-brand-accent">X</span>
+        </a>
+        <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-slate-300">
+          <a href="#listas-vlc" class="hover:text-brand-accent transition">Listas VLC</a>
+          <a href="#peliculas" class="hover:text-brand-accent transition">Películas</a>
+          <button id="favFilterBtn" onclick="toggleFavOnly()" class="hover:text-brand-accent transition">Favoritos</button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2 flex-1 max-w-md justify-end">
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Buscar película, género o canal cargado..."
+          class="w-full bg-white/5 border border-white/10 rounded-full px-4 py-1.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-brand-accent transition"
+        />
+        <button
+          id="mobileFavBtn"
+          onclick="toggleFavOnly()"
+          class="md:hidden px-3 py-1.5 rounded-full bg-white/10 text-xs font-semibold text-white whitespace-nowrap"
+        >★</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast de copia / estado -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-emerald-500 text-black text-xs font-bold shadow-xl">
+    URL copiada al portapapeles
+  </div>
+
+  <main class="flex-1">
+    <!-- Hero Banner -->
+    <section class="relative h-[320px] sm:h-[380px] flex items-end overflow-hidden">
+      <img
+        src="https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1600&q=80"
+        alt="Destacado"
+        class="absolute inset-0 w-full h-full object-cover opacity-50"
+      />
+      <div class="absolute inset-0 bg-gradient-to-t from-[#0a0d14] via-[#0a0d14]/60 to-transparent"></div>
+      <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pb-8 w-full">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <span class="px-2.5 py-0.5 text-xs font-bold rounded bg-amber-400 text-black">VLC DIRECTO</span>
+          <span class="px-2.5 py-0.5 text-xs font-semibold rounded bg-cyan-500/20 text-cyan-300">iptv-org ES + Categorías</span>
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-extrabold text-white mb-2">StreamX + VLC</h1>
+        <p class="text-slate-300 max-w-xl text-sm sm:text-base mb-5">
+          Listas M3U organizadas para VLC (Español, Películas, Novelas/Series, Noticias e Infantiles), cargador remoto y catálogo directo.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <a
+            href="vlc://https://archive.org/download/night_of_the_living_dead/night_of_the_living_dead_512kb.mp4"
+            class="px-6 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-black font-bold text-sm transition"
+          >
+            ▶ Abrir destacada en VLC
+          </a>
+          <button
+            onclick="copyUrl('https://iptv-org.github.io/iptv/languages/spa.m3u')"
+            class="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition"
+          >
+            Copiar M3U Español (spa.m3u)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Listas iptv-org organizadas por categoría y cargador M3U -->
+    <section id="listas-vlc" class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-2xl font-bold text-white">Listas M3U para VLC (iptv-org)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Nota: iptv-org no tiene lista oficial exclusiva de "novelas" (Series es lo más cercano) ni mezcla "solo español + categoría" en una sola URL pública.
+          </p>
+        </div>
+      </div>
+
+      <div id="playlistsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-6"></div>
+
+      <!-- Cargador dinámico de M3U -->
+      <div class="bg-brand-card border border-white/10 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-white">Cargar lista M3U remota en StreamX</h3>
+          <span id="remoteM3UStatus" class="text-xs text-slate-400">Listo para cargar</span>
+        </div>
+        <div class="flex flex-col md:flex-row gap-2">
+          <select id="remotePlaylistSelect" class="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-accent">
+            <option value="https://iptv-org.github.io/iptv/languages/spa.m3u">Español (spa.m3u)</option>
+            <option value="https://iptv-org.github.io/iptv/categories/movies.m3u">Películas (movies.m3u)</option>
+            <option value="https://iptv-org.github.io/iptv/categories/series.m3u">Novelas / Series (series.m3u)</option>
+            <option value="https://iptv-org.github.io/iptv/categories/news.m3u">Noticias (news.m3u)</option>
+            <option value="https://iptv-org.github.io/iptv/categories/kids.m3u">Infantiles (kids.m3u)</option>
+          </select>
+          <input
+            id="remotePlaylistInput"
+            type="url"
+            value="https://iptv-org.github.io/iptv/languages/spa.m3u"
+            placeholder="O pega otra URL .m3u..."
+            class="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-brand-accent"
+          />
+          <label class="flex items-center gap-1.5 text-xs text-slate-300 px-2 cursor-pointer select-none">
+            <input id="onlySpanishRemoteChk" type="checkbox" checked onchange="renderRemoteChannels()" class="rounded accent-cyan-400" />
+            Solo español
+          </label>
+          <button
+            onclick="loadRemoteM3U()"
+            class="px-4 py-2 rounded-lg bg-brand-accent hover:bg-brand-accentHover text-black text-xs font-bold whitespace-nowrap"
+          >
+            Cargar lista
+          </button>
+        </div>
+        <div id="remoteChannelsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 pt-2"></div>
+      </div>
+    </section>
+
+    <!-- Películas -->
+    <section id="peliculas" class="max-w-7xl mx-auto px-4 sm:px-6 py-8 border-t border-white/10">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-2xl font-bold text-white">Películas</h2>
+        <span id="moviesCount" class="text-xs text-slate-400"></span>
+      </div>
+      <div id="movieCategories" class="flex gap-2 overflow-x-auto no-scrollbar pb-4"></div>
+      <div id="moviesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/10 py-6 text-center text-xs text-slate-500 mt-10">
+    StreamX Web • Lanzador VLC y listas iptv-org por categoría
+  </footer>
+
+  <script>
+    const genres = ['Todas', 'Acción', 'Comedia', 'Drama', 'Ciencia Ficción', 'Terror', 'Animación'];
+    let activeGenre = 'Todas';
+    let onlyFavorites = false;
+    let remoteItemsCache = [];
+
+    const iptvPlaylists = [
+      { id: 'spa', title: 'Español (General)', note: 'Todos los países en español', url: 'https://iptv-org.github.io/iptv/languages/spa.m3u', badge: 'ES' },
+      { id: 'movies', title: 'Películas', note: 'Categoría movies.m3u', url: 'https://iptv-org.github.io/iptv/categories/movies.m3u', badge: 'CINE' },
+      { id: 'series', title: 'Novelas / Series', note: 'Categoría series.m3u (más cercana)', url: 'https://iptv-org.github.io/iptv/categories/series.m3u', badge: 'SERIES' },
+      { id: 'news', title: 'Noticias', note: 'Categoría news.m3u', url: 'https://iptv-org.github.io/iptv/categories/news.m3u', badge: 'NEWS' },
+      { id: 'kids', title: 'Infantiles', note: 'Categoría kids.m3u', url: 'https://iptv-org.github.io/iptv/categories/kids.m3u', badge: 'KIDS' }
+    ];
+
+    const movies = [
+      {
+        id: 'm1',
+        title: 'Night of the Living Dead',
+        year: '1968',
+        duration: '1h 36m',
+        rating: '7.8',
+        genre: 'Terror',
+        streamUrl: 'https://archive.org/download/night_of_the_living_dead/night_of_the_living_dead_512kb.mp4',
+        img: 'https://images.unsplash.com/photo-1509248961158-e54f6934749c?auto=format&fit=crop&w=500&q=80'
+      },
+      {
+        id: 'm2',
+        title: 'Charade',
+        year: '1963',
+        duration: '1h 53m',
+        rating: '7.9',
+        genre: 'Drama',
+        streamUrl: 'https://archive.org/download/Charade1963/Charade1963_512kb.mp4',
+        img: 'https://images.unsplash.com/photo-1474487548417-781cb71495f3?auto=format&fit=crop&w=500&q=80'
+      },
+      {
+        id: 'm3',
+        title: 'Tears of Steel',
+        year: '2012',
+        duration: '12m',
+        rating: '7.6',
+        genre: 'Ciencia Ficción',
+        streamUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+        img: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=500&q=80'
+      },
+      {
+        id: 'm4',
+        title: 'Sintel',
+        year: '2010',
+        duration: '15m',
+        rating: '7.5',
+        genre: 'Animación',
+        streamUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',
+        img: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=500&q=80'
+      },
+      {
+        id: 'm5',
+        title: 'Stream HLS Demo',
+        year: '2026',
+        duration: 'Live',
+        rating: '8.0',
+        genre: 'Acción',
+        streamUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+        img: 'https://images.unsplash.com/photo-1535016120720-40c646be5580?auto=format&fit=crop&w=500&q=80'
+      }
+    ];
+
+    function toVlcUrl(streamUrl) {
+      return `vlc://${streamUrl}`;
+    }
+
+    function escapeHtmlAttr(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function parseFlatM3U(m3uText) {
+      const lines = m3uText.split(/\r?\n/);
+      const items = [];
+      let pending = null;
+
+      for (let line of lines) {
+        line = line.trim();
+        if (!line) continue;
+        if (line.startsWith('#EXTINF:')) {
+          const commaIdx = line.lastIndexOf(',');
+          const name = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : 'Canal';
+          const groupMatch = line.match(/group-title="([^"]*)"/i);
+          const langMatch = line.match(/tvg-language="([^"]*)"/i);
+          pending = {
+            name,
+            group: groupMatch ? groupMatch[1] : '',
+            lang: langMatch ? langMatch[1].toLowerCase() : ''
+          };
+        } else if (!line.startsWith('#') && pending && /^https?:\/\//i.test(line)) {
+          const textBlob = `${pending.name} ${pending.group} ${pending.lang}`.toLowerCase();
+          const isEs = pending.lang.includes('spa') || pending.lang.includes('es') || /\b(es|esp|español|latino|mx|ar|co|cl|py|pe)\b/.test(textBlob);
+          items.push({ name: pending.name, group: pending.group, url: line, isEs });
+          pending = null;
+        }
+      }
+      return items;
+    }
+
+    function renderRemoteChannels() {
+      const onlySpanish = document.getElementById('onlySpanishRemoteChk').checked;
+      const q = (document.getElementById('searchInput').value || '').toLowerCase();
+      const status = document.getElementById('remoteM3UStatus');
+      const grid = document.getElementById('remoteChannelsGrid');
+
+      if (!remoteItemsCache.length) return;
+
+      const filtered = remoteItemsCache
+        .filter(ch => (!onlySpanish || ch.isEs) && (!q || ch.name.toLowerCase().includes(q) || ch.group.toLowerCase().includes(q)))
+        .slice(0, 40);
+
+      status.textContent = `Mostrando ${filtered.length} canales${onlySpanish ? ' (filtro ES)' : ''}`;
+      grid.innerHTML = filtered.length
+        ? filtered.map(ch => `
+            <div class="bg-[#0a0d14] rounded-xl p-3 border border-white/10 flex flex-col justify-between gap-2">
+              <h4 class="font-semibold text-xs text-white line-clamp-2">${escapeHtmlAttr(ch.name)}</h4>
+              <div class="flex gap-1.5">
+                <a href="${escapeHtmlAttr(toVlcUrl(ch.url))}" class="flex-1 text-center py-1 rounded bg-amber-400 text-black text-[11px] font-bold">VLC ▶</a>
+                <button onclick="copyUrl('${escapeHtmlAttr(ch.url)}')" class="px-2 py-1 rounded bg-white/10 text-white text-[11px]">Copiar</button>
+              </div>
+            </div>
+          `).join('')
+        : '<p class="col-span-full text-xs text-slate-400">No hubo coincidencias con el filtro seleccionado.</p>';
+    }
+
+    async function loadRemoteM3U() {
+      const url = document.getElementById('remotePlaylistInput').value.trim();
+      const status = document.getElementById('remoteM3UStatus');
+      const grid = document.getElementById('remoteChannelsGrid');
+
+      if (!url) return;
+      status.textContent = 'Descargando lista...';
+      grid.innerHTML = '';
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        remoteItemsCache = parseFlatM3U(text);
+        renderRemoteChannels();
+      } catch (err) {
+        remoteItemsCache = [];
+        status.textContent = 'No se pudo cargar en navegador (CORS o red). Copia la URL para VLC.';
+      }
+    }
+
+    function renderPlaylists() {
+      document.getElementById('playlistsGrid').innerHTML = iptvPlaylists.map(p => `
+        <div class="bg-brand-card border border-white/10 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+          <div>
+            <span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded bg-cyan-500/20 text-cyan-300 mb-2">${p.badge}</span>
+            <h3 class="font-bold text-sm text-white">${p.title}</h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">${p.note}</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="copyUrl('${p.url}')" class="flex-1 py-1.5 rounded-lg bg-brand-accent text-black text-xs font-bold">Copiar M3U</button>
+            <button onclick="selectRemotePlaylist('${p.url}')" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">Cargar</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function selectRemotePlaylist(url) {
+      document.getElementById('remotePlaylistInput').value = url;
+      document.getElementById('remotePlaylistSelect').value = url;
+      loadRemoteM3U();
+    }
+
+    function getFavs() { return JSON.parse(localStorage.getItem('streamx_favs') || '[]'); }
+
+    function toggleFavorite(id, btn) {
+      let favs = getFavs();
+      favs = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id];
+      localStorage.setItem('streamx_favs', JSON.stringify(favs));
+      if (btn) btn.textContent = favs.includes(id) ? '★' : '☆';
+      renderMovies(document.getElementById('searchInput').value);
+    }
+
+    function toggleFavOnly() {
+      onlyFavorites = !onlyFavorites;
+      ['favFilterBtn', 'mobileFavBtn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('text-brand-accent', onlyFavorites);
+        el.classList.toggle('font-bold', onlyFavorites);
+      });
+      renderMovies(document.getElementById('searchInput').value);
+    }
+
+    function showToast(text) {
+      const box = document.getElementById('toastBox');
+      box.textContent = text;
+      box.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => box.classList.add('hidden'), 1800);
+    }
+
+    function copyUrl(url) {
+      if (!url) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast('URL copiada al portapapeles')).catch(() => fallbackCopy(url));
+      } else {
+        fallbackCopy(url);
+      }
+    }
+
+    function fallbackCopy(url) {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('URL copiada al portapapeles'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    function renderGenreButtons() {
+      document.getElementById('movieCategories').innerHTML = genres.map(g => `
+        <button onclick="selectGenre('${g}')" class="whitespace-nowrap px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition ${
+          g === activeGenre ? 'bg-brand-accent text-black border-brand-accent' : 'bg-white/5 text-slate-300 border-white/10 hover:border-brand-accent'
+        }">${g}</button>
+      `).join('');
+    }
+
+    function selectGenre(g) {
+      activeGenre = g;
+      renderGenreButtons();
+      renderMovies(document.getElementById('searchInput').value);
+    }
+
+    function renderMovies(filter = '') {
+      const q = filter.toLowerCase();
+      const favs = getFavs();
+
+      const filteredMovies = movies.filter(m =>
+        (activeGenre === 'Todas' || m.genre === activeGenre) &&
+        (m.title.toLowerCase().includes(q) || m.genre.toLowerCase().includes(q)) &&
+        (!onlyFavorites || favs.includes(m.id))
+      );
+      document.getElementById('moviesCount').textContent = `${filteredMovies.length} títulos`;
+      document.getElementById('moviesGrid').innerHTML = filteredMovies.length
+        ? filteredMovies.map(m => `
+            <div class="bg-brand-card rounded-xl overflow-hidden border border-white/10 hover:border-amber-400 transition group relative flex flex-col">
+              <button onclick="event.stopPropagation(); toggleFavorite('${m.id}', this)" class="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-black/75 text-brand-accent flex items-center justify-center text-sm">${favs.includes(m.id) ? '★' : '☆'}</button>
+              <a href="${escapeHtmlAttr(toVlcUrl(m.streamUrl))}" class="block relative aspect-[2/3]">
+                <img src="${m.img}" alt="${escapeHtmlAttr(m.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                <span class="absolute bottom-2 left-2 px-1.5 py-0.5 text-[10px] font-bold rounded bg-black/75 text-yellow-400">★ ${m.rating}</span>
+              </a>
+              <div class="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                <div>
+                  <h3 class="font-semibold text-sm text-white truncate">${m.title}</h3>
+                  <p class="text-xs text-slate-400">${m.genre} • ${m.year} • ${m.duration}</p>
+                </div>
+                <div class="flex gap-1.5">
+                  <a href="${escapeHtmlAttr(toVlcUrl(m.streamUrl))}" class="flex-1 text-center py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black text-xs font-bold">
+                    Abrir en VLC
+                  </a>
+                  <button onclick="copyUrl('${escapeHtmlAttr(m.streamUrl)}')" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">
+                    Copiar
+                  </button>
+                </div>
+              </div>
+            </div>
+          `).join('')
+        : `<p class="col-span-full text-slate-400 text-sm py-4">No se encontraron películas con ese filtro.</p>`;
+    }
+
+    document.getElementById('remotePlaylistSelect').addEventListener('change', (e) => {
+      document.getElementById('remotePlaylistInput').value = e.target.value;
+    });
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      renderMovies(e.target.value);
+      renderRemoteChannels();
+    });
+
+    renderPlaylists();
+    renderGenreButtons();
+    renderMovies();
+  </script>
+</body>
+</html>
